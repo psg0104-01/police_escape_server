@@ -21,6 +21,9 @@ def default_state():
     return {
         "version": 1,
         "locked": False,
+        "started_at": 0,
+        "finished_at": 0,
+        "result": "",
         "pages": [
             {
                 "problem": "[증언 분석] 범인은 도윤, 서연, 지후 중 한 명입니다. 아래 세 진술 가운데 참인 것은 정확히 두 개입니다.\n\n도윤: ‘서연이 범인이다.’\n서연: ‘지후가 범인이다.’\n지후: ‘서연은 범인이 아니다.’\n\n범인의 배지 번호를 한 자리 숫자로 입력하세요.\n도윤 4번 · 서연 2번 · 지후 7번",
@@ -55,6 +58,9 @@ def load_state():
         try:
             data = json.loads(DATA.read_text(encoding="utf-8"))
             if isinstance(data.get("pages"), list) and len(data["pages"]) == 5:
+                data.setdefault("started_at", 0)
+                data.setdefault("finished_at", 0)
+                data.setdefault("result", "")
                 return data
         except Exception as exc:
             print("저장 데이터 읽기 실패:", exc)
@@ -140,6 +146,30 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json({"error": "관리자 인증이 필요합니다. 관리자 비밀번호를 확인하세요."}, 401)
             length = int(self.headers.get("Content-Length", "0"))
             body = json.loads(self.rfile.read(length) or b"{}")
+            if self.path == "/api/start":
+                with LOCK:
+                    if not STATE.get("started_at"):
+                        STATE["started_at"] = int(time.time() * 1000)
+                        STATE["finished_at"] = 0
+                        STATE["result"] = ""
+                        STATE["version"] += 1
+                        save_state()
+                    snapshot = json.loads(json.dumps(STATE))
+                return self.send_json(snapshot)
+            if self.path == "/api/finish":
+                outcome = str(body.get("outcome", ""))
+                if outcome not in ("failed", "solved"):
+                    return self.send_json({"error": "잘못된 게임 결과입니다."}, 400)
+                with LOCK:
+                    if not STATE.get("started_at"):
+                        return self.send_json({"error": "게임이 시작되지 않았습니다."}, 409)
+                    if not STATE.get("finished_at"):
+                        STATE["finished_at"] = int(time.time() * 1000)
+                        STATE["result"] = outcome
+                        STATE["version"] += 1
+                        save_state()
+                    snapshot = json.loads(json.dumps(STATE))
+                return self.send_json(snapshot)
             if self.path == "/api/presence":
                 screen_id = str(body.get("screen", ""))[:80]
                 if not screen_id:
@@ -172,6 +202,9 @@ class Handler(SimpleHTTPRequestHandler):
                 elif self.path == "/api/lock":
                     STATE["locked"] = bool(body.get("locked"))
                 elif self.path == "/api/reset":
+                    STATE["started_at"] = 0
+                    STATE["finished_at"] = 0
+                    STATE["result"] = ""
                     STATE["version"] += 1
                     save_state()
                     return self.send_json({"ok": True, "version": STATE["version"]})
