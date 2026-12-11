@@ -83,12 +83,12 @@ let screenId=sessionStorage.getItem('escapeScreenId');
 if(!screenId){screenId='s-'+Math.random().toString(36).slice(2,10);sessionStorage.setItem('escapeScreenId',screenId)}
 const gameStartKey='escapeGameStart:'+participantId;
 let gameStartedAt=0, gameFinishedAt=0, gameOutcome='', timeExpired=false;
-let player={}; let lastVersion=-1; let secretTaps=0, secretTimer=null;
+let lastVersion=-1; let secretTaps=0, secretTimer=null;
 let revealSource='', revealPositions=[], highestRevealCount=0, renderedPageFive=false;
 function api(path,method='GET',data){const headers={'Content-Type':'application/json'},pw=sessionStorage.getItem('escapeAdminPassword');if(pw)headers['X-Admin-Password']=pw;return fetch(path,{method,headers,body:data?JSON.stringify(data):undefined}).then(async r=>{let j=await r.json();if(!r.ok)throw Error(j.error||'요청 실패');return j})}
 async function sendPresence(){try{const result=await api('/api/presence','POST',{screen:screenId,page,admin:isAdmin,started:!!gameStartedAt});if(state&&state.all_assigned!==result.all_assigned){state.all_assigned=result.all_assigned;render()}}catch(e){}}
 function norm(s){return (s||'').trim().toLocaleLowerCase()}
-function currentPlayer(){return player[page]||(player[page]={tries:0,solved:false,failed:false,start:Date.now()})}
+function currentPlayer(){return state?.progress?.[page-1]||{tries:0,solved:false,failed:false,last_correct:null}}
 function syncGameState(s){
  gameStartedAt=Number(s.started_at)||0;gameFinishedAt=Number(s.finished_at)||0;gameOutcome=s.result||'';
  if(gameStartedAt)localStorage.setItem(gameStartKey,String(gameStartedAt));else localStorage.removeItem(gameStartKey);
@@ -115,7 +115,7 @@ function render(){
    for(let i=candidates.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]]}
    revealPositions=candidates;highestRevealCount=0;renderedPageFive=false;
   }
-  const solvedCount=[1,2,3,4].filter(n=>player[n]?.solved).length;
+  const solvedCount=[1,2,3,4].filter(n=>state.progress?.[n-1]?.solved).length;
   const base=Math.floor(revealPositions.length/4), remainder=revealPositions.length%4;
   const revealCount=base*solvedCount+Math.max(0,solvedCount-(4-remainder));
   const el=$('problemText'), chars=Array.from(p.problem);
@@ -144,7 +144,7 @@ function render(){
  $('answerInput').disabled=!gameStartedAt||timeExpired||u.solved||u.failed||state.locked;
  $('submitAnswer').disabled=!gameStartedAt||timeExpired||u.solved||u.failed||state.locked;
  $('answerInput').placeholder=!gameStartedAt?'5번 화면에서 START를 눌러 시작하세요':timeExpired?'제한 시간이 종료되었습니다':state.locked?'현재 입장이 차단되었습니다':'정답을 입력하세요';
- $('status').textContent=state.locked?'관리자가 현재 입장을 차단했습니다':gameOutcome==='failed'?'최종 문제에서 기회를 모두 사용했습니다. 실패했습니다.':gameOutcome==='solved'?'탈출 성공!':!gameStartedAt?(page===5?'START를 눌러 게임을 시작하세요.':'5번 화면에서 START를 눌러주세요.'):timeExpired?'제한 시간이 종료되었습니다.':u.solved?'정답입니다! 통과했습니다.':u.failed?'기회를 모두 사용했습니다.':u.tries?'오답입니다. 다시 시도하세요.':'';
+ $('status').textContent=state.locked?'관리자가 현재 입장을 차단했습니다':gameOutcome==='failed'?'최종 문제에서 기회를 모두 사용했습니다. 실패했습니다.':gameOutcome==='solved'?'탈출 성공!':!gameStartedAt?(page===5?'START를 눌러 게임을 시작하세요.':'5번 화면에서 START를 눌러주세요.'):timeExpired?'제한 시간이 종료되었습니다.':u.solved?'정답입니다! 통과했습니다.':u.failed?'기회를 모두 사용했습니다.':u.last_correct===false?'오답입니다. 다시 시도하세요.':u.last_correct===true?'정답입니다! 통과했습니다.':'';
  $('pageNav').innerHTML='';
  const navIcons=['1번','2번','3번','4번','★'], navLabels=['수사 도구','증거 도구','분석 도구','암호 도구','최종 문제'];
  for(let i=1;i<=5;i++){let b=document.createElement('button');b.textContent=navIcons[i-1];b.setAttribute('aria-label',navLabels[i-1]);b.title=navLabels[i-1];b.className=i===page?'active':'';b.onclick=()=>{page=i;$('pageNav').classList.remove('open');$('navToggle').setAttribute('aria-expanded','false');render();$('pageNav').classList.add('open');$('navToggle').setAttribute('aria-expanded','true');sendPresence()};$('pageNav').append(b)}
@@ -155,12 +155,9 @@ async function refresh(){
 $('submitAnswer').onclick=async()=>{
  let u=currentPlayer(), val=$('answerInput').value;
  if(!val.trim()||!gameStartedAt||timeExpired||u.solved||u.failed||state.locked)return;
- const correct=norm(val)===norm(state.pages[page-1].answer);
- let outcome='';
- if(correct){u.solved=true;if(page===5)outcome='solved'}
- else{u.tries++;if(u.tries>=4)u.failed=true;if(page===5&&u.failed)outcome='failed'}
- $('answerInput').value='';render();
- if(outcome){try{state=await api('/api/finish','POST',{outcome});syncGameState(state);lastVersion=state.version;updateTimer();render()}catch(e){$('status').textContent=e.message}}
+ $('submitAnswer').disabled=true;
+ try{const result=await api('/api/answer','POST',{page,answer:val});state=result.state;syncGameState(state);lastVersion=state.version;$('answerInput').value='';updateTimer();render()}
+ catch(e){$('status').textContent=e.message;}
 };
 $('startGame').onclick=async()=>{if(gameStartedAt||state?.locked)return;try{state=await api('/api/start','POST',{});syncGameState(state);lastVersion=state.version;timeExpired=false;updateTimer();render();$('pageNav').classList.add('open');$('navToggle').setAttribute('aria-expanded','true');sendPresence()}catch(e){$('status').textContent=e.message}};
 window.addEventListener('storage',e=>{if(e.key===gameStartKey){gameStartedAt=Number(e.newValue)||0;if(!gameStartedAt){gameFinishedAt=0;gameOutcome='';timeExpired=false}updateTimer();render()}});

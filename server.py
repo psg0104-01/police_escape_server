@@ -24,6 +24,7 @@ def default_state():
         "started_at": 0,
         "finished_at": 0,
         "result": "",
+        "progress": [{"tries": 0, "solved": False, "failed": False, "last_correct": None} for _ in range(5)],
         "pages": [
             {
                 "problem": "[증언 분석] 범인은 도윤, 서연, 지후 중 한 명입니다. 아래 세 진술 가운데 참인 것은 정확히 두 개입니다.\n\n도윤: ‘서연이 범인이다.’\n서연: ‘지후가 범인이다.’\n지후: ‘서연은 범인이 아니다.’\n\n범인의 배지 번호를 한 자리 숫자로 입력하세요.\n도윤 4번 · 서연 2번 · 지후 7번",
@@ -61,6 +62,9 @@ def load_state():
                 data.setdefault("started_at", 0)
                 data.setdefault("finished_at", 0)
                 data.setdefault("result", "")
+                data.setdefault("progress", [{"tries": 0, "solved": False, "failed": False, "last_correct": None} for _ in range(5)])
+                while len(data["progress"]) < 5:
+                    data["progress"].append({"tries": 0, "solved": False, "failed": False, "last_correct": None})
                 return data
         except Exception as exc:
             print("저장 데이터 읽기 실패:", exc)
@@ -170,6 +174,40 @@ class Handler(SimpleHTTPRequestHandler):
                         save_state()
                     snapshot = json.loads(json.dumps(STATE))
                 return self.send_json(snapshot)
+            if self.path == "/api/answer":
+                try:
+                    n = int(body.get("page", 0))
+                except (TypeError, ValueError):
+                    n = 0
+                if n < 1 or n > 5:
+                    return self.send_json({"error": "잘못된 화면 번호입니다."}, 400)
+                with LOCK:
+                    if not STATE.get("started_at"):
+                        return self.send_json({"error": "게임이 시작되지 않았습니다."}, 409)
+                    if STATE.get("finished_at") or time.time() * 1000 >= STATE["started_at"] + 15 * 60 * 1000:
+                        return self.send_json({"error": "게임이 종료되었습니다."}, 409)
+                    progress = STATE.setdefault("progress", [{"tries": 0, "solved": False, "failed": False, "last_correct": None} for _ in range(5)])
+                    item = progress[n - 1]
+                    if item.get("solved") or item.get("failed"):
+                        return self.send_json({"error": "이 화면은 이미 완료되었습니다."}, 409)
+                    correct = str(body.get("answer", "")).strip().casefold() == str(STATE["pages"][n - 1].get("answer", "")).strip().casefold()
+                    item["last_correct"] = correct
+                    if correct:
+                        item["solved"] = True
+                    else:
+                        item["tries"] = int(item.get("tries", 0)) + 1
+                        if item["tries"] >= 4:
+                            item["failed"] = True
+                    if n == 5 and item.get("solved"):
+                        STATE["finished_at"] = int(time.time() * 1000)
+                        STATE["result"] = "solved"
+                    elif n == 5 and item.get("failed"):
+                        STATE["finished_at"] = int(time.time() * 1000)
+                        STATE["result"] = "failed"
+                    STATE["version"] += 1
+                    save_state()
+                    snapshot = json.loads(json.dumps(STATE))
+                return self.send_json({"state": snapshot, "correct": correct})
             if self.path == "/api/presence":
                 screen_id = str(body.get("screen", ""))[:80]
                 if not screen_id:
@@ -205,6 +243,7 @@ class Handler(SimpleHTTPRequestHandler):
                     STATE["started_at"] = 0
                     STATE["finished_at"] = 0
                     STATE["result"] = ""
+                    STATE["progress"] = [{"tries": 0, "solved": False, "failed": False, "last_correct": None} for _ in range(5)]
                     STATE["version"] += 1
                     save_state()
                     return self.send_json({"ok": True, "version": STATE["version"]})
