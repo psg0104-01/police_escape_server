@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>경찰 수사 방탈출</title>
+<style>
+:root{--bg:#eaf3ff;--panel:#f5f9ff;--white:#fff;--ink:#102a43;--muted:#d5e6fb;--accent:#1769c2;--good:#18794e;--bad:#b42318}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif}
+button,input,textarea{font:inherit}button{border:0;border-radius:8px;padding:13px 18px;background:var(--accent);color:#fff;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+header{display:grid;grid-template-columns:105px minmax(0,1.45fr) minmax(230px,.9fr);gap:20px;padding:24px 3.8% 0;align-items:start}
+.logo-wrap{position:relative;min-height:110px}.logo{width:105px;height:105px;border:3px solid #1769c2;border-radius:50%;display:grid;place-items:center;overflow:hidden;background:#fff;box-shadow:0 3px 10px #1769c233}
+.logo img{width:100%;height:100%;object-fit:cover;display:block}.secret-zone{position:absolute;top:-23px;left:0;width:105px;height:22px;opacity:0}
+.problem{background:var(--panel);min-height:340px;padding:24px 28px;display:flex;flex-direction:column}
+.problem-top{display:flex;justify-content:space-between;gap:12px;font-size:clamp(23px,3vw,38px)}#problemText{white-space:pre-wrap;font-size:clamp(20px,2.5vw,30px);margin-top:30px;line-height:1.55}.reveal-char{display:inline-block;min-width:.65em;color:#1769c2;font-weight:800}
+.start-game{display:block;margin:24px auto 0;min-width:180px;background:#1769c2;font-size:clamp(20px,2.5vw,28px);font-weight:800;letter-spacing:.08em}
+.hints{display:flex;flex-direction:column;gap:24px}.hint{background:#f7f7f7;min-height:84px;padding:20px;font-size:clamp(21px,2.7vw,32px);white-space:pre-wrap;display:flex;align-items:center}
+main{padding:48px 3.8% 80px}.answer-panel{background:#f7f7f7;padding:14px 20px 8px}
+.answer-head{display:flex;justify-content:space-between;align-items:center;font-size:clamp(22px,3vw,34px);gap:12px}.chances{background:var(--muted);padding:10px 16px;font-size:clamp(19px,2.5vw,30px);white-space:nowrap}
+.answer-input{width:100%;height:clamp(150px,25vh,260px);margin-top:18px;background:var(--muted);border:2px solid transparent;padding:18px;font-size:24px;resize:vertical;outline:none}.answer-input:focus{border-color:#1769c2}
+.submit-row{display:flex;justify-content:flex-end;margin-top:12px}.submit{font-size:20px;min-width:130px}.status{min-height:30px;padding:10px 2px;font-size:17px}.nav{position:fixed;z-index:10;left:0;right:0;bottom:0;display:none;justify-content:center;gap:12px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #c9dcf2;box-shadow:0 -4px 16px #163b6518}.nav.open{display:flex}.nav button{flex:1;max-width:150px;min-height:52px;background:#4f86c6;font-size:22px;font-weight:700}.nav button.active{background:#1769c2;box-shadow:0 2px 8px #1769c255}.nav-toggle{position:fixed;z-index:11;right:18px;bottom:18px;width:46px;height:46px;padding:0;border:0;border-radius:50%;background:transparent;box-shadow:none;color:transparent;opacity:0;line-height:1}.notice{text-align:center;color:#555;font-size:14px}
+.admin{max-width:900px;margin:28px auto;padding:20px;background:#f7f7f7;border-radius:12px}.admin h1{margin-top:0}.admin-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:20px}.admin-grid button{background:#6b96c5}.admin-grid button.active{background:#1769c2}.field{display:block;margin:14px 0;font-weight:650}.field input,.field textarea{display:block;width:100%;margin-top:7px;padding:12px;border:1px solid #bbb;border-radius:7px;background:#fff;color:#111;font-weight:400}.field textarea{min-height:95px;resize:vertical}.admin-actions{display:flex;gap:10px;flex-wrap:wrap}.danger{background:#a52b24}.success{background:#18794e}.hidden{display:none!important}
+.connections-panel{margin:18px 0 24px;padding:16px;background:#eaf3ff;border:1px solid #c9dcf2;border-radius:10px}.connections-panel h2{margin:0 0 8px;font-size:21px}.connection-summary{margin:0 0 12px;font-weight:700}.assignment-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.assignment-slot,.connection-item{padding:10px;border-radius:8px;background:#fff;border:1px solid #d2deeb}.assignment-slot.assigned{border-color:#18794e;background:#effaf4}.assignment-slot.duplicate{border-color:#d97706;background:#fff7ed}.assignment-slot.unassigned{color:#6b7280}.assignment-slot strong,.connection-item strong{display:block}.connection-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:12px}.connection-item.offline{opacity:.6}
+@media(max-width:700px){header{grid-template-columns:64px 1fr;gap:10px;padding:14px 12px 0}.logo-wrap{min-height:64px}.logo{width:62px;height:62px}.secret-zone{width:64px}.problem{min-height:220px;padding:16px}.problem-top{font-size:22px}#problemText{font-size:20px;margin-top:20px}.hints{grid-column:1/-1;gap:8px;grid-column:1/-1}.hint{min-height:55px;padding:12px;font-size:18px}header{grid-template-columns:64px 1fr}.hints{grid-column:1/-1;display:grid;grid-template-columns:1fr}.problem{grid-column:2}main{padding:22px 12px 80px}.nav{gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}.nav button{min-height:48px;padding:10px 4px;font-size:16px}.nav-toggle{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:42px;height:42px}.answer-panel{padding:12px}.answer-input{height:190px}.admin{margin:12px;padding:14px}}
+@media(max-width:700px){.assignment-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div id="gameView">
+<header>
+  <div class="logo-wrap"><div class="logo"><img src="logo.jpg" alt="경찰 배지 로고"></div><div class="secret-zone" id="secretZone" aria-hidden="true"></div></div>
+  <section class="problem">
+    <div class="problem-top"><span>문제:</span><span>남은 시간 <b id="elapsed">15:00</b></span></div>
+    <div id="problemText">문제가 아직 등록되지 않았습니다.</div>
+    <button id="startGame" class="start-game hidden" type="button">START</button>
+  </section>
+  <section class="hints">
+    <div class="hint" id="hint1">단서1:</div>
+    <div class="hint" id="hint2">단서2:</div>
+    <div class="hint" id="hint3">단서3:</div>
+  </section>
+</header>
+<main>
+  <section class="answer-panel">
+    <div class="answer-head"><span>정답입력</span><span class="chances">남은기회: <b id="chances">4</b></span></div>
+    <textarea id="answerInput" class="answer-input" placeholder="정답을 입력하세요"></textarea>
+    <div class="submit-row"><button class="submit" id="submitAnswer">제출</button></div>
+    <div class="status" id="status" aria-live="polite"></div>
+  </section>
+  <div class="notice">문제 내용과 단서는 관리자가 설정합니다.</div>
+</main>
+<nav class="nav" id="pageNav" aria-label="문제 화면 이동"></nav>
+<button class="nav-toggle" id="navToggle" type="button" aria-label="화면 이동 메뉴 열기" aria-controls="pageNav" aria-expanded="false">☰</button>
+</div>
+<section id="adminView" class="admin hidden">
+  <h1>관리자 페이지</h1>
+  <p>페이지를 선택하고 문제·정답·단서를 입력한 뒤 저장하세요. 참가자 화면에 실시간 반영됩니다.</p>
+  <div class="admin-grid" id="adminPageNav"></div>
+  <section class="connections-panel">
+    <h2>웹 접속 및 화면 배정</h2>
+    <p id="connectionSummary" class="connection-summary">접속 상태 확인 중...</p>
+    <div id="assignmentGrid" class="assignment-grid"></div>
+    <div id="connectionList" class="connection-list"></div>
+  </section>
+  <label class="field">문제 내용<textarea id="editProblem" placeholder="문제 내용을 입력하세요"></textarea></label>
+  <label class="field">정답<input id="editAnswer" type="text" placeholder="정답 (대소문자·앞뒤 공백은 무시)"></label>
+  <label class="field">단서 1<textarea id="editHint1" placeholder="첫 번째 단서"></textarea></label>
+  <label class="field">단서 2<textarea id="editHint2" placeholder="두 번째 단서"></textarea></label>
+  <label class="field">단서 3<textarea id="editHint3" placeholder="세 번째 단서"></textarea></label>
+  <div class="admin-actions">
+    <button id="savePage" class="success">저장하기</button>
+    <button id="toggleLock" class="danger">입장 차단</button>
+    <button id="resetAll">전체 참가자 기록 초기화</button>
+    <button id="backGame">문제 화면으로</button>
+  </div>
+  <p id="adminStatus" class="status"></p>
+</section>
+<script>
+const $=id=>document.getElementById(id);
+let state=null, page=5, adminPage=1, isAdmin=false, participantId=localStorage.getItem('escapeParticipant');
+if(!participantId){participantId='p-'+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('escapeParticipant',participantId)}
+let screenId=sessionStorage.getItem('escapeScreenId');
+if(!screenId){screenId='s-'+Math.random().toString(36).slice(2,10);sessionStorage.setItem('escapeScreenId',screenId)}
+const gameStartKey='escapeGameStart:'+participantId;
+let gameStartedAt=Number(localStorage.getItem(gameStartKey))||0, timeExpired=false;
+let player={}; let lastVersion=-1; let secretTaps=0, secretTimer=null;
+let revealSource='', revealPositions=[], highestRevealCount=0, renderedPageFive=false;
+function api(path,method='GET',data){const headers={'Content-Type':'application/json'},pw=sessionStorage.getItem('escapeAdminPassword');if(pw)headers['X-Admin-Password']=pw;return fetch(path,{method,headers,body:data?JSON.stringify(data):undefined}).then(async r=>{let j=await r.json();if(!r.ok)throw Error(j.error||'요청 실패');return j})}
+async function sendPresence(){try{const result=await api('/api/presence','POST',{screen:screenId,page,admin:isAdmin,started:!!gameStartedAt});if(state&&state.all_assigned!==result.all_assigned){state.all_assigned=result.all_assigned;render()}}catch(e){}}
+function norm(s){return (s||'').trim().toLocaleLowerCase()}
+function currentPlayer(){return player[page]||(player[page]={tries:0,solved:false,failed:false,start:Date.now()})}
+function updateTimer(){
+ const remaining=Math.max(0,15*60*1000-(Date.now()-gameStartedAt));
+ if(!gameStartedAt){$('elapsed').textContent='15:00';return}
+ const seconds=Math.ceil(remaining/1000);
+ $('elapsed').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+ if(remaining===0&&!timeExpired){timeExpired=true;render()}
+}
+function render(){
+ if(!state)return;
+ const p=state.pages[page-1], u=currentPlayer(), used=Math.min(3,u.tries);
+ const problemText=p.problem||'문제가 아직 등록되지 않았습니다.';
+ if(!gameStartedAt&&page<5){$('problemText').textContent='5번 화면에서 START를 눌러 게임을 시작하세요.';renderedPageFive=false}
+ else if(page===5&&p.problem){
+  if(revealSource!==p.problem){
+   revealSource=p.problem;
+   const chars=Array.from(p.problem), candidates=[];
+   chars.forEach((ch,i)=>{if(/[A-Za-z0-9가-힣]/.test(ch))candidates.push(i)});
+   for(let i=candidates.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[candidates[i],candidates[j]]=[candidates[j],candidates[i]]}
+   revealPositions=candidates;highestRevealCount=0;renderedPageFive=false;
+  }
+  const solvedCount=[1,2,3,4].filter(n=>player[n]?.solved).length;
+  const base=Math.floor(revealPositions.length/4), remainder=revealPositions.length%4;
+  const revealCount=base*solvedCount+Math.max(0,solvedCount-(4-remainder));
+  const el=$('problemText'), chars=Array.from(p.problem);
+  if(!renderedPageFive){
+   el.replaceChildren();
+   const slots=new Set(revealPositions);
+   chars.forEach((ch,i)=>{if(slots.has(i)){const span=document.createElement('span');span.className='reveal-char';span.dataset.charIndex=i;span.textContent='＿';el.append(span)}else el.append(document.createTextNode(ch))});
+   renderedPageFive=true;
+  }
+  const revealStart=highestRevealCount;
+  revealPositions.slice(0,revealStart).forEach(i=>{const slot=el.querySelector(`[data-char-index="${i}"]`);if(slot)slot.textContent=chars[i]});
+  revealPositions.slice(revealStart,revealCount).forEach((i,offset)=>{
+   const slot=el.querySelector(`[data-char-index="${i}"]`);if(!slot)return;
+   const target=chars[i], pool='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789가나다라마바사아자차카타파하';
+   const delay=offset*70, duration=650+Math.random()*250;
+   slot.textContent=pool[Math.floor(Math.random()*pool.length)];
+   setTimeout(()=>{const timer=setInterval(()=>{slot.textContent=pool[Math.floor(Math.random()*pool.length)]},45);setTimeout(()=>{clearInterval(timer);slot.textContent=target},duration)},delay);
+  });
+  highestRevealCount=Math.max(highestRevealCount,revealCount);
+ }else{$('problemText').textContent=problemText;renderedPageFive=false}
+ $('startGame').classList.toggle('hidden',page!==5||!!gameStartedAt);$('startGame').disabled=!!state.locked;
+ $('navToggle').disabled=!!state.all_assigned;$('navToggle').setAttribute('aria-disabled',String(!!state.all_assigned));
+ if(state.all_assigned){$('pageNav').classList.remove('open');$('navToggle').setAttribute('aria-expanded','false')}
+ for(let i=1;i<=3;i++){const el=$('hint'+i);el.textContent=gameStartedAt&&(p.hints[i-1]||'').trim()?(u.tries>=i?'단서'+i+': '+p.hints[i-1]:'단서'+i+':'):'단서'+i+':';el.style.visibility='visible'}
+ $('chances').textContent=Math.max(0,4-u.tries);
+ $('answerInput').disabled=!gameStartedAt||timeExpired||u.solved||u.failed||state.locked;
+ $('submitAnswer').disabled=!gameStartedAt||timeExpired||u.solved||u.failed||state.locked;
+ $('answerInput').placeholder=!gameStartedAt?'5번 화면에서 START를 눌러 시작하세요':timeExpired?'제한 시간이 종료되었습니다':state.locked?'현재 입장이 차단되었습니다':'정답을 입력하세요';
+ $('status').textContent=state.locked?'관리자가 현재 입장을 차단했습니다':!gameStartedAt?(page===5?'START를 눌러 게임을 시작하세요.':'5번 화면에서 START를 눌러주세요.'):timeExpired?'제한 시간이 종료되었습니다.':u.solved?'정답입니다! 통과했습니다.':u.failed?'기회를 모두 사용했습니다.':u.tries?'오답입니다. 다시 시도하세요.':'';
+ $('pageNav').innerHTML='';
+ const navIcons=['🔍','🧾','🧩','🔐','★'], navLabels=['수사 도구','증거 도구','분석 도구','암호 도구','최종 문제'];
+ for(let i=1;i<=5;i++){let b=document.createElement('button');b.textContent=navIcons[i-1];b.setAttribute('aria-label',navLabels[i-1]);b.title=navLabels[i-1];b.className=i===page?'active':'';b.onclick=()=>{page=i;$('pageNav').classList.remove('open');$('navToggle').setAttribute('aria-expanded','false');render();sendPresence()};$('pageNav').append(b)}
+}
+async function refresh(){
+ try{let s=await api('/api/state');state=s;if(s.version!==lastVersion){lastVersion=s.version;if(isAdmin)loadAdmin();render()}else render()}catch(e){$('status').textContent='서버 연결이 끊겼습니다.'}
+}
+$('submitAnswer').onclick=async()=>{
+ let u=currentPlayer(), val=$('answerInput').value;
+ if(!val.trim()||!gameStartedAt||timeExpired||u.solved||u.failed||state.locked)return;
+ const correct=norm(val)===norm(state.pages[page-1].answer);
+ if(correct){u.solved=true;$('status').textContent='정답입니다! 통과했습니다.'}
+ else{u.tries++;if(u.tries>=4)u.failed=true;$('status').textContent=u.failed?'기회를 모두 사용했습니다.':'오답입니다. 기회가 1회 차감되었습니다.'}
+ $('answerInput').value='';render();
+};
+$('startGame').onclick=()=>{if(gameStartedAt||state?.locked)return;gameStartedAt=Date.now();localStorage.setItem(gameStartKey,String(gameStartedAt));timeExpired=false;updateTimer();render();sendPresence()};
+window.addEventListener('storage',e=>{if(e.key===gameStartKey&&e.newValue){gameStartedAt=Number(e.newValue)||0;timeExpired=false;updateTimer();render()}});
+async function enterAdmin(){let pw=prompt('관리자 비밀번호를 입력하세요');if(!pw)return;try{await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(async r=>{let j=await r.json();if(!r.ok)throw Error(j.error||'인증 실패')});sessionStorage.setItem('escapeAdminPassword',pw);isAdmin=true;$('gameView').classList.add('hidden');$('adminView').classList.remove('hidden');loadAdmin();loadConnections();sendPresence()}catch(e){alert(e.message)}}
+function exitAdmin(){isAdmin=false;$('adminView').classList.add('hidden');$('gameView').classList.remove('hidden');render();sendPresence()}
+$('secretZone').addEventListener('click',()=>{if(state?.all_assigned)return;secretTaps++;clearTimeout(secretTimer);secretTimer=setTimeout(()=>secretTaps=0,1800);if(secretTaps>=4){secretTaps=0;enterAdmin()}});
+$('navToggle').onclick=()=>{const open=$('pageNav').classList.toggle('open');$('navToggle').setAttribute('aria-expanded',String(open));$('navToggle').setAttribute('aria-label',open?'화면 이동 메뉴 닫기':'화면 이동 메뉴 열기')};
+function loadAdmin(){
+ if(!state)return;
+ $('adminPageNav').innerHTML='';
+ state.pages.forEach((p,i)=>{let b=document.createElement('button');b.textContent=(i+1)+'번';b.className=adminPage===i+1?'active':'';b.onclick=()=>{adminPage=i+1;loadAdmin()};$('adminPageNav').append(b)});
+ const p=state.pages[adminPage-1];$('editProblem').value=p.problem||'';$('editAnswer').value=p.answer||'';
+ $('editHint1').value=p.hints[0]||'';$('editHint2').value=p.hints[1]||'';$('editHint3').value=p.hints[2]||'';
+ $('toggleLock').textContent=state.locked?'입장 허용':'입장 차단';
+ $('toggleLock').className=state.locked?'success':'danger';
+}
+async function loadConnections(){
+ try{
+  const data=await api('/api/clients');
+  const online=data.clients.filter(c=>c.online).length, assigned=data.slots.filter(s=>s.screen).length;
+  $('connectionSummary').textContent=data.all_assigned?`온라인 화면 ${online}개 · 6개 화면 배정 완료 · 비밀 버튼 잠금`:`온라인 화면 ${online}개 · 화면 배정 ${assigned}/6`;
+  $('assignmentGrid').replaceChildren();
+  data.slots.forEach(slot=>{const card=document.createElement('div');card.className='assignment-slot '+(slot.count===1?'assigned':slot.count>1?'duplicate':'unassigned');const title=document.createElement('strong');title.textContent=slot.label;const value=document.createElement('span');value.textContent=slot.count===1?'접속 중 · 화면 '+slot.screen:slot.count>1?'중복 접속 '+slot.count+'개':'미할당';card.append(title,value);$('assignmentGrid').append(card)});
+  $('connectionList').replaceChildren();
+  if(!data.clients.length){$('connectionList').textContent='접속한 웹 화면이 없습니다.';return}
+  data.clients.forEach(client=>{const card=document.createElement('div');card.className='connection-item '+(client.online?'':'offline');const title=document.createElement('strong');title.textContent='화면 '+client.screen;const view=document.createElement('span');view.textContent=client.admin?'관리자 화면':client.page+'번 화면';const status=document.createElement('span');status.textContent=client.online?'접속 중':'연결 끊김 · '+client.last_seen_seconds+'초 전';card.append(title,view,document.createElement('br'),status);$('connectionList').append(card)});
+ }catch(e){$('connectionSummary').textContent='접속 상태를 불러오지 못했습니다.'}
+}
+$('savePage').onclick=async()=>{try{state=await api('/api/page','POST',{page:adminPage,problem:$('editProblem').value,answer:$('editAnswer').value,hints:[$('editHint1').value,$('editHint2').value,$('editHint3').value]});lastVersion=state.version;$('adminStatus').textContent=adminPage+'번 페이지 저장 완료. 참가자 화면에 반영됩니다.'}catch(e){$('adminStatus').textContent=e.message}};
+$('toggleLock').onclick=async()=>{try{state=await api('/api/lock','POST',{locked:!state.locked});lastVersion=state.version;loadAdmin();$('adminStatus').textContent=state.locked?'참가자 입장을 차단했습니다.':'참가자 입장을 허용했습니다.'}catch(e){$('adminStatus').textContent=e.message}};
+$('resetAll').onclick=async()=>{if(!confirm('모든 참가자의 5개 페이지 풀이 기록을 초기화할까요?'))return;try{await api('/api/reset','POST',{});$('adminStatus').textContent='참가자 기록을 초기화했습니다.'}catch(e){$('adminStatus').textContent=e.message}};
+$('backGame').onclick=exitAdmin;
+setInterval(updateTimer,1000);
+setInterval(sendPresence,5000);setInterval(()=>{if(isAdmin)loadConnections()},5000);sendPresence();
+setInterval(refresh,1000);refresh();
+</script>
+</body></html>
