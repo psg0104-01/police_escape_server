@@ -21,6 +21,7 @@ main{padding:48px 3.8% 80px}.answer-panel{background:#f7f7f7;padding:14px 20px 8
 .submit-row{display:flex;justify-content:flex-end;margin-top:12px}.submit{font-size:20px;min-width:130px}.status{min-height:30px;padding:10px 2px;font-size:17px}.nav{position:fixed;z-index:10;left:0;right:0;bottom:0;display:none;justify-content:center;gap:12px;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #c9dcf2;box-shadow:0 -4px 16px #163b6518}.nav.open{display:flex}.nav button{flex:1;max-width:150px;min-height:52px;background:#4f86c6;font-size:22px;font-weight:700}.nav button.active{background:#1769c2;box-shadow:0 2px 8px #1769c255}.nav-toggle{position:fixed;z-index:11;right:18px;bottom:18px;width:46px;height:46px;padding:0;border:0;border-radius:50%;background:#1769c2;box-shadow:0 3px 12px #102a4355;color:#fff;opacity:1;line-height:1;font-size:22px;font-weight:700}.notice{text-align:center;color:#555;font-size:14px}
 .admin{max-width:900px;margin:28px auto;padding:20px;background:#f7f7f7;border-radius:12px}.admin h1{margin-top:0}.admin-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:20px}.admin-grid button{background:#6b96c5}.admin-grid button.active{background:#1769c2}.field{display:block;margin:14px 0;font-weight:650}.field input,.field textarea{display:block;width:100%;margin-top:7px;padding:12px;border:1px solid #bbb;border-radius:7px;background:#fff;color:#111;font-weight:400}.field textarea{min-height:95px;resize:vertical}.admin-actions{display:flex;gap:10px;flex-wrap:wrap}.danger{background:#a52b24}.success{background:#18794e}.hidden{display:none!important}
 .connections-panel{margin:18px 0 24px;padding:16px;background:#eaf3ff;border:1px solid #c9dcf2;border-radius:10px}.connections-panel h2{margin:0 0 8px;font-size:21px}.connection-summary{margin:0 0 12px;font-weight:700}.assignment-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.assignment-slot,.connection-item{padding:10px;border-radius:8px;background:#fff;border:1px solid #d2deeb}.assignment-slot.assigned{border-color:#18794e;background:#effaf4}.assignment-slot.duplicate{border-color:#d97706;background:#fff7ed}.assignment-slot.unassigned{color:#6b7280}.assignment-slot strong,.connection-item strong{display:block}.connection-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:12px}.connection-item.offline{opacity:.6}
+.submission-list{display:grid;gap:7px;max-height:360px;overflow-y:auto;margin-top:10px}.submission-item{padding:10px;border-radius:8px;background:#fff;border:1px solid #d2deeb}.submission-item strong,.submission-item span{display:block}.submission-item.correct{border-color:#18794e;background:#effaf4}.submission-item.wrong{border-color:#d97706;background:#fff7ed}
 @media(max-width:700px){header{grid-template-columns:64px 1fr;gap:10px;padding:14px 12px 0}.logo-wrap{min-height:64px}.logo{width:62px;height:62px}.secret-zone{width:64px}.problem{min-height:220px;padding:16px}.problem-top{font-size:22px}#problemText{font-size:20px;margin-top:20px}.hints{grid-column:1/-1;gap:8px;grid-column:1/-1}.hint{min-height:55px;padding:12px;font-size:18px}header{grid-template-columns:64px 1fr}.hints{grid-column:1/-1;display:grid;grid-template-columns:1fr}.problem{grid-column:2}main{padding:22px 12px 80px}.nav{gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}.nav button{min-height:48px;padding:10px 4px;font-size:16px}.nav-toggle{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:42px;height:42px}.answer-panel{padding:12px}.answer-input{height:190px}.admin{margin:12px;padding:14px}}
 @media(max-width:700px){.assignment-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
@@ -61,6 +62,9 @@ main{padding:48px 3.8% 80px}.answer-panel{background:#f7f7f7;padding:14px 20px 8
     <p id="connectionSummary" class="connection-summary">접속 상태 확인 중...</p>
     <div id="assignmentGrid" class="assignment-grid"></div>
     <div id="connectionList" class="connection-list"></div>
+    <h2 style="margin-top:22px">참가자 입력 기록</h2>
+    <p id="submissionSummary" class="connection-summary">입력 기록을 불러오는 중...</p>
+    <div id="submissionList" class="submission-list"></div>
   </section>
   <label class="field">문제 내용<textarea id="editProblem" placeholder="문제 내용을 입력하세요"></textarea></label>
   <label class="field">정답<input id="editAnswer" type="text" placeholder="정답 (대소문자·앞뒤 공백은 무시)"></label>
@@ -156,12 +160,12 @@ $('submitAnswer').onclick=async()=>{
  let u=currentPlayer(), val=$('answerInput').value;
  if(!val.trim()||!gameStartedAt||timeExpired||u.solved||u.failed||state.locked)return;
  $('submitAnswer').disabled=true;
- try{const result=await api('/api/answer','POST',{page,answer:val});state=result.state;syncGameState(state);lastVersion=state.version;$('answerInput').value='';updateTimer();render()}
+ try{const result=await api('/api/answer','POST',{page,answer:val,screen:screenId});state=result.state;syncGameState(state);lastVersion=state.version;$('answerInput').value='';updateTimer();render()}
  catch(e){$('status').textContent=e.message;}
 };
 $('startGame').onclick=async()=>{if(gameStartedAt||state?.locked)return;try{state=await api('/api/start','POST',{});syncGameState(state);lastVersion=state.version;timeExpired=false;updateTimer();render();$('pageNav').classList.add('open');$('navToggle').setAttribute('aria-expanded','true');sendPresence()}catch(e){$('status').textContent=e.message}};
 window.addEventListener('storage',e=>{if(e.key===gameStartKey){gameStartedAt=Number(e.newValue)||0;if(!gameStartedAt){gameFinishedAt=0;gameOutcome='';timeExpired=false}updateTimer();render()}});
-async function enterAdmin(){let pw=prompt('관리자 비밀번호를 입력하세요');if(!pw)return;try{await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(async r=>{let j=await r.json();if(!r.ok)throw Error(j.error||'인증 실패')});sessionStorage.setItem('escapeAdminPassword',pw);isAdmin=true;$('gameView').classList.add('hidden');$('adminView').classList.remove('hidden');loadAdmin();loadConnections();sendPresence()}catch(e){alert(e.message)}}
+async function enterAdmin(){let pw=prompt('관리자 비밀번호를 입력하세요');if(!pw)return;try{await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})}).then(async r=>{let j=await r.json();if(!r.ok)throw Error(j.error||'인증 실패')});sessionStorage.setItem('escapeAdminPassword',pw);isAdmin=true;$('gameView').classList.add('hidden');$('adminView').classList.remove('hidden');loadAdmin();loadConnections();loadSubmissions();sendPresence()}catch(e){alert(e.message)}}
 function exitAdmin(){isAdmin=false;$('adminView').classList.add('hidden');$('gameView').classList.remove('hidden');render();sendPresence()}
 $('secretZone').addEventListener('click',()=>{if(state?.all_assigned)return;secretTaps++;clearTimeout(secretTimer);secretTimer=setTimeout(()=>secretTaps=0,1800);if(secretTaps>=4){secretTaps=0;enterAdmin()}});
 $('navToggle').onclick=()=>{const open=$('pageNav').classList.toggle('open');$('navToggle').setAttribute('aria-expanded',String(open));$('navToggle').setAttribute('aria-label',open?'화면 이동 메뉴 닫기':'화면 이동 메뉴 열기')};
@@ -186,12 +190,20 @@ async function loadConnections(){
   data.clients.forEach(client=>{const card=document.createElement('div');card.className='connection-item '+(client.online?'':'offline');const title=document.createElement('strong');title.textContent='화면 '+client.screen;const view=document.createElement('span');view.textContent=client.admin?'관리자 화면':client.page+'번 화면';const status=document.createElement('span');status.textContent=client.online?'접속 중':'연결 끊김 · '+client.last_seen_seconds+'초 전';card.append(title,view,document.createElement('br'),status);$('connectionList').append(card)});
  }catch(e){$('connectionSummary').textContent='접속 상태를 불러오지 못했습니다.'}
 }
+async function loadSubmissions(){
+ try{
+  const data=await api('/api/submissions'), records=data.submissions.slice().reverse(), list=$('submissionList');
+  list.replaceChildren();
+  $('submissionSummary').textContent=records.length?`입력 ${records.length}건 · 최근 500건까지 보관`:'아직 제출된 답이 없습니다.';
+  records.forEach(item=>{const card=document.createElement('div');card.className='submission-item '+(item.correct?'correct':'wrong');const title=document.createElement('strong');title.textContent=new Date(item.at).toLocaleString('ko-KR')+' · '+item.page+'번 화면 · '+(item.correct?'정답':'오답');const detail=document.createElement('span');detail.textContent='입력: '+(item.answer||'(빈 입력)')+' · 기기: '+(item.screen||'확인 안 됨');card.append(title,detail);list.append(card)});
+ }catch(e){$('submissionSummary').textContent='입력 기록을 불러오지 못했습니다: '+e.message}
+}
 $('savePage').onclick=async()=>{try{state=await api('/api/page','POST',{page:adminPage,problem:$('editProblem').value,answer:$('editAnswer').value,hints:[$('editHint1').value,$('editHint2').value,$('editHint3').value]});lastVersion=state.version;$('adminStatus').textContent=adminPage+'번 페이지 저장 완료. 참가자 화면에 반영됩니다.'}catch(e){$('adminStatus').textContent=e.message}};
 $('toggleLock').onclick=async()=>{try{state=await api('/api/lock','POST',{locked:!state.locked});lastVersion=state.version;loadAdmin();$('adminStatus').textContent=state.locked?'참가자 입장을 차단했습니다.':'참가자 입장을 허용했습니다.'}catch(e){$('adminStatus').textContent=e.message}};
 $('resetAll').onclick=async()=>{if(!confirm('모든 참가자의 5개 페이지 풀이 기록을 초기화할까요?'))return;try{await api('/api/reset','POST',{});$('adminStatus').textContent='참가자 기록을 초기화했습니다.'}catch(e){$('adminStatus').textContent=e.message}};
 $('backGame').onclick=exitAdmin;
 setInterval(updateTimer,1000);
-setInterval(sendPresence,5000);setInterval(()=>{if(isAdmin)loadConnections()},5000);sendPresence();
+setInterval(sendPresence,5000);setInterval(()=>{if(isAdmin){loadConnections();loadSubmissions()}},5000);sendPresence();
 setInterval(refresh,1000);refresh();
 </script>
 </body></html>

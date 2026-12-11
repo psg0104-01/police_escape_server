@@ -20,12 +20,13 @@ LOCK = threading.Lock()
 def default_state():
     return {
         "version": 1,
-        "puzzle_set": 2,
+        "puzzle_set": 4,
         "locked": False,
         "started_at": 0,
         "finished_at": 0,
         "result": "",
         "progress": [{"tries": 0, "solved": False, "failed": False, "last_correct": None} for _ in range(5)],
+        "submissions": [],
         "pages": [
             {
                 "problem": "[용의자 진술 대조] 범인은 유나, 민재, 도현 중 한 명입니다. 다음 세 진술 중 참인 것은 정확히 두 개입니다.\n\n유나: ‘민재가 범인이다.’\n민재: ‘유나가 범인이다.’\n도현: ‘유나는 범인이 아니다.’\n\n범인의 사물함 번호를 입력하세요. 유나 2번 · 민재 8번 · 도현 5번",
@@ -33,17 +34,17 @@ def default_state():
                 "hints": ["용의자를 한 명씩 범인이라고 가정하고 각 진술의 참·거짓을 적어 보세요.", "도현이 범인이라면 참인 진술은 하나뿐입니다.", "민재가 범인일 때만 참인 진술이 두 개입니다. 민재의 사물함 번호를 입력하세요."]
             },
             {
-                "problem": "[분실물 봉투] 봉투에 빨간 구슬 4개와 파란 구슬 2개가 있습니다. 눈을 감고 구슬 두 개를 차례로 꺼낼 때, 같은 색일 확률을 기약분수로 나타내세요.\n\n정답으로는 기약분수의 분자를 입력하세요.",
+                "problem": "[분실물 봉투] 봉투에 빨간 구슬 4개와 파란 구슬 2개가 있습니다. 눈을 감고 구슬 두 개를 차례로 꺼낼 때, 같은 색일 확률은 다음 중 어느 것일까요?\n\n후보: 5/15, 6/15, 7/15, 8/15\n기약분수의 분자를 입력하세요.",
                 "answer": "7",
                 "hints": ["전체 경우의 수는 구슬 6개 중 2개를 고르는 경우입니다.", "같은 색인 경우는 빨간 구슬 2개 또는 파란 구슬 2개를 고르는 경우입니다.", "확률은 7/15입니다. 기약분수의 분자를 입력하세요."]
             },
             {
-                "problem": "[암호 수열] 수첩에 다음 숫자가 적혀 있습니다.\n\n2, 6, 12, 20, ?\n\n규칙에 맞는 다음 수를 구한 뒤, 그 수의 일의 자리 숫자를 입력하세요.",
+                "problem": "[암호 수열] 수첩에 다음 숫자가 적혀 있습니다.\n\n2, 6, 12, 20, ?\n\n다음 수의 후보는 28, 30, 32, 34입니다. 규칙에 맞는 수를 고르고, 일의 자리 숫자를 입력하세요.",
                 "answer": "0",
                 "hints": ["숫자 사이의 차이를 살펴보세요.", "차이는 4, 6, 8로 2씩 커집니다.", "다음 차이는 10이므로 다음 수는 30입니다. 일의 자리 숫자를 입력하세요."]
             },
             {
-                "problem": "[감시 카메라 기록] 두 감시 카메라가 오전 10시에 동시에 불빛을 냈습니다. 첫 번째 카메라는 8분마다, 두 번째 카메라는 14분마다 불빛을 냅니다.\n\n두 카메라가 다음으로 동시에 불빛을 내는 시각을 구하고, 그 시각의 분의 일의 자리 숫자를 입력하세요.",
+                "problem": "[감시 카메라 기록] 두 감시 카메라가 오전 10시에 동시에 불빛을 냈습니다. 첫 번째 카메라는 8분마다, 두 번째 카메라는 14분마다 불빛을 냅니다.\n\n다음 동시 작동 시각 후보는 10:48, 10:52, 10:56, 11:00입니다. 맞는 시각을 찾고 분의 일의 자리 숫자를 입력하세요.",
                 "answer": "6",
                 "hints": ["두 카메라가 함께 작동하는 간격은 8과 14의 공배수입니다.", "가장 빠른 공통 작동 간격을 위해 최소공배수를 구하세요.", "최소공배수는 56분입니다. 다음 시각은 10시 56분이므로 분의 일의 자리 숫자는 6입니다."]
             },
@@ -60,10 +61,10 @@ def load_state():
         try:
             data = json.loads(DATA.read_text(encoding="utf-8"))
             if isinstance(data.get("pages"), list) and len(data["pages"]) == 5:
-                if data.get("puzzle_set") != 2:
+                if data.get("puzzle_set") != 4:
                     fresh = default_state()
                     data["pages"] = fresh["pages"]
-                    data["puzzle_set"] = 2
+                    data["puzzle_set"] = 4
                     data["started_at"] = 0
                     data["finished_at"] = 0
                     data["result"] = ""
@@ -73,6 +74,7 @@ def load_state():
                 data.setdefault("finished_at", 0)
                 data.setdefault("result", "")
                 data.setdefault("progress", [{"tries": 0, "solved": False, "failed": False, "last_correct": None} for _ in range(5)])
+                data.setdefault("submissions", [])
                 while len(data["progress"]) < 5:
                     data["progress"].append({"tries": 0, "solved": False, "failed": False, "last_correct": None})
                 return data
@@ -140,8 +142,15 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/state":
             with LOCK:
                 snapshot = json.loads(json.dumps(STATE))
+            snapshot.pop("submissions", None)
             snapshot["all_assigned"] = presence_snapshot()["all_assigned"]
             return self.send_json(snapshot)
+        if self.path == "/api/submissions":
+            if not authorized(self):
+                return self.send_json({"error": "관리자 인증이 필요합니다."}, 401)
+            with LOCK:
+                submissions = json.loads(json.dumps(STATE.get("submissions", [])))
+            return self.send_json({"submissions": submissions})
         if self.path == "/api/clients":
             return self.send_json(presence_snapshot())
         if self.path == "/":
@@ -169,6 +178,7 @@ class Handler(SimpleHTTPRequestHandler):
                         STATE["version"] += 1
                         save_state()
                     snapshot = json.loads(json.dumps(STATE))
+                snapshot.pop("submissions", None)
                 return self.send_json(snapshot)
             if self.path == "/api/finish":
                 outcome = str(body.get("outcome", ""))
@@ -183,6 +193,7 @@ class Handler(SimpleHTTPRequestHandler):
                         STATE["version"] += 1
                         save_state()
                     snapshot = json.loads(json.dumps(STATE))
+                snapshot.pop("submissions", None)
                 return self.send_json(snapshot)
             if self.path == "/api/answer":
                 try:
@@ -201,6 +212,16 @@ class Handler(SimpleHTTPRequestHandler):
                     if item.get("solved") or item.get("failed"):
                         return self.send_json({"error": "이 화면은 이미 완료되었습니다."}, 409)
                     correct = str(body.get("answer", "")).strip().casefold() == str(STATE["pages"][n - 1].get("answer", "")).strip().casefold()
+                    submitted_at = int(time.time() * 1000)
+                    submissions = STATE.setdefault("submissions", [])
+                    submissions.append({
+                        "at": submitted_at,
+                        "page": n,
+                        "screen": str(body.get("screen", ""))[:80],
+                        "answer": str(body.get("answer", ""))[:500],
+                        "correct": correct
+                    })
+                    del submissions[:-500]
                     item["last_correct"] = correct
                     if correct:
                         item["solved"] = True
@@ -209,14 +230,15 @@ class Handler(SimpleHTTPRequestHandler):
                         if item["tries"] >= 4:
                             item["failed"] = True
                     if n == 5 and item.get("solved"):
-                        STATE["finished_at"] = int(time.time() * 1000)
+                        STATE["finished_at"] = submitted_at
                         STATE["result"] = "solved"
                     elif n == 5 and item.get("failed"):
-                        STATE["finished_at"] = int(time.time() * 1000)
+                        STATE["finished_at"] = submitted_at
                         STATE["result"] = "failed"
                     STATE["version"] += 1
                     save_state()
                     snapshot = json.loads(json.dumps(STATE))
+                snapshot.pop("submissions", None)
                 return self.send_json({"state": snapshot, "correct": correct})
             if self.path == "/api/presence":
                 screen_id = str(body.get("screen", ""))[:80]
